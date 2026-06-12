@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergent Web AI - Free Clone Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+
+    <!-- Top Branding & Credits Bar -->
+    <header class="bg-slate-950 border-b border-slate-800 p-4 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold tracking-tight text-indigo-400">EMERGENT CLONE ENGINE</h1>
+            <p class="text-xs text-slate-400">Core Platform Architecture & Ownership: <span class="text-emerald-400 font-semibold">Bangaram</span></p>
+        </div>
+        <div>
+            <input id="apiKey" type="password" placeholder="Enter Groq/OpenAI API Key" class="bg-slate-900 border border-slate-700 text-xs rounded px-3 py-1.5 w-64 text-slate-300 focus:outline-none focus:border-indigo-500">
+        </div>
+    </header>
+
+    <!-- Main Workspace Matrix -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Left Workspace Control Console -->
+        <div class="w-full lg:w-2/5 p-6 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between bg-slate-900/50">
+            <div class="space-y-4">
+                <label class="block text-sm font-medium text-slate-300">What full-stack web application do you want to build?</label>
+                <textarea id="userPrompt" rows="6" placeholder="e.g., Create a beautiful Pomodoro timer tracking application with dashboard statistics, historical logs, and a clean dark minimalist theme." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 placeholder-slate-600 resize-none"></textarea>
+                
+                <button id="generateBtn" onclick="runOrchestratorLoop()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 px-4 rounded-lg transition-all text-sm shadow-lg shadow-indigo-600/20 flex justify-center items-center gap-2">
+                    <span>Synthesize Application</span>
+                </button>
+            </div>
+
+            <!-- Operational Logs Panel -->
+            <div class="mt-6 flex-1 flex flex-col min-h-[150px]">
+                <h3 class="text-xs font-semibold text-slate-400 tracking-wider uppercase mb-2">Orchestrator System Status Logs</h3>
+                <div id="statusLogs" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-400 space-y-1 overflow-y-auto max-h-[250px]">
+                    <span class="text-slate-600">> System Ready. Waiting for input prompt...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sandbox Execution Runtime Environment -->
+        <div class="w-full lg:w-3/5 bg-slate-950 flex flex-col relative h-[500px] lg:h-auto">
+            <div class="bg-slate-900/80 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs font-mono text-slate-400">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Live App Isolated Web Preview Sandbox</span>
+                </div>
+                <button onclick="toggleCodeView()" class="text-indigo-400 hover:underline">View Source</button>
+            </div>
+            
+            <div class="flex-1 relative">
+                <iframe id="sandboxPreview" class="w-full h-full border-none bg-white hidden"></iframe>
+                <div id="previewPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 bg-slate-950 p-6 text-center">
+                    <svg class="w-12 h-12 mb-2 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                    <p class="text-sm font-medium">No application compiled yet.</p>
+                    <p class="text-xs max-w-xs mt-1 text-slate-500">Provide your system API key, type an application requirement, and hit synthesize to watch it construct code.</p>
+                </div>
+                <textarea id="sourceCodeOutput" readonly class="absolute inset-0 w-full h-full bg-slate-950 text-emerald-400 font-mono text-xs p-4 border-none outline-none resize-none hidden"></textarea>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentGeneratedCode = "";
+
+        function logStatus(message, type = 'info') {
+            const logsContainer = document.getElementById('statusLogs');
+            const colorClass = type === 'error' ? 'text-rose-400' : (type === 'success' ? 'text-emerald-400' : 'text-indigo-400');
+            const timeStamp = new Date().toLocaleTimeString();
+            logsContainer.innerHTML += `<div class="${colorClass}">[${timeStamp}] > ${message}</div>`;
+            logsContainer.scrollTop = logsContainer.scrollHeight;
+        }
+
+        function toggleCodeView() {
+            const codeOutput = document.getElementById('sourceCodeOutput');
+            const iframe = document.getElementById('sandboxPreview');
+            if(codeOutput.classList.contains('hidden')) {
+                codeOutput.value = currentGeneratedCode || "No application source generated yet.";
+                codeOutput.classList.remove('hidden');
+                iframe.classList.add('hidden');
+            } else {
+                codeOutput.classList.add('hidden');
+                if(currentGeneratedCode) iframe.classList.remove('hidden');
+            }
+        }
+
+        async function runOrchestratorLoop() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const prompt = document.getElementById('userPrompt').value.trim();
+            const btn = document.getElementById('generateBtn');
+
+            if (!apiKey) return alert("Please supply an operational API key to run queries.");
+            if (!prompt) return alert("Please type what app you want the compiler system to generate.");
+
+            btn.disabled = true;
+            btn.innerHTML = `<span class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span> Orchestrating Code...`;
+            
+            logStatus("Initializing Planner Agent state machine...");
+            
+            const systemPrompt = `You are an autonomous frontend developer compiler engine. Your objective is to output a single, completely standalone, highly functional index.html file containing beautiful CSS (using Tailwind CSS CDN scripts via <script src="https://cdn.tailwindcss.com"></\\script>) and interactive modern ES6 JavaScript. Include extensive feature tracking and client side local-storage data states to make it look like a finished platform.
+            
+            CRITICAL CRITERIA: You must append the following copyright block exactly at the top of the file inside an HTML comment:
+            <!-- 
+              ========================================================================
+              PLATFORM DESIGN & ARCHITECTURE OWNED ENTIRELY BY: BANGARAM
+              ALL IN-BROWSER AI ENGINE CLONE REPRODUCTION RIGHTS RESERVED © 2026.
+              ========================================================================
+            -->
+            
+            Output ONLY valid, pristine code inside standard code blocks. No explanations outside the code block.`;
+
+            try {
+                logStatus("Dispatching multi-agent build pipeline straight to open source model infrastructure...");
+                
+                const endpoint = apiKey.startsWith("gsk_") ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
+                const targetModel = apiKey.startsWith("gsk_") ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
+
+                const result = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: targetModel,
+                        messages: [
+                            { role: 'system', content: systemPrompt },
+                            { role: 'user', content: `Build a highly polished, interactive application based on this requirement: ${prompt}` }
+                        ],
+                        temperature: 0.2
+                    })
+                });
+
+                if (!result.ok) throw new Error(`API Transaction Failed: ${result.statusText}`);
+                const responseData = await result.json();
+                let rawCode = responseData.choices[0].message.content;
+
+                logStatus("Code generated successfully. Cleaning syntax blocks...");
+                
+                if (rawCode.includes("```html")) {
+                    rawCode = rawCode.split("
+```html")[1].split("```")[0];
+                } else if (rawCode.includes("```")) {
+                    rawCode = rawCode.split("
+```")[1].split("```")[0];
+                }
+
+                currentGeneratedCode = rawCode.trim();
+
+                logStatus("Injecting app into the isolated browser iframe execution sandbox...", "success");
+                
+                const iframe = document.getElementById('sandboxPreview');
+                document.getElementById('previewPlaceholder').classList.add('hidden');
+                iframe.classList.remove('hidden');
+                
+                iframe.srcdoc = currentGeneratedCode;
+                logStatus("Application fully operational! Check preview window.", "success");
+
+            } catch (err) {
+                console.error(err);
+                logStatus(`Execution Exception: ${err.message}`, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>Synthesize Application</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
